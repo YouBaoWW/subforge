@@ -203,7 +203,20 @@ def format_timestamp(seconds: float, *, vtt: bool = False) -> str:
 
 
 def _parse_blocks(text: str) -> list[list[str]]:
-    text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+    # A UTF-8 BOM survives str.strip() (it is not whitespace), so a
+    # file read as plain utf-8 instead of utf-8-sig — the CLI decodes
+    # with utf-8-sig, library callers often do not — kept the BOM
+    # glued to the first line: an index-less first cue's timing line
+    # no longer matched and the whole cue was dropped, and an indexed
+    # first cue lost its index. The BOM names the encoding, never
+    # dialogue, so drop it here.
+    text = (
+        text.replace("\r\n", "\n")
+        .replace("\r", "\n")
+        .strip()
+        .removeprefix("\ufeff")
+        .strip()
+    )
     if not text:
         return []
     return [block.splitlines() for block in re.split(r"\n\s*\n", text) if block.strip()]
@@ -291,7 +304,16 @@ def parse_vtt(text: str) -> list[Cue]:
     yields one cue per timing line instead of merging them into one.
     """
 
-    text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+    # Drop a UTF-8 BOM first (see _parse_blocks): glued to the header
+    # it kept "WEBVTT" from matching, so header metadata lines were
+    # only skipped by accident of the block scan.
+    text = (
+        text.replace("\r\n", "\n")
+        .replace("\r", "\n")
+        .strip()
+        .removeprefix("\ufeff")
+        .strip()
+    )
     if text.startswith("WEBVTT"):
         # Drop the header line and any header metadata lines. The
         # metadata ends at the first blank line — but a file missing

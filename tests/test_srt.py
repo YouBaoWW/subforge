@@ -1259,6 +1259,24 @@ class SubtitleTests(unittest.TestCase):
         self.assertEqual((cues[1].start, cues[1].end), (4.0, 6.0))
         self.assertEqual(cues[1].text, "Second")
 
+    def test_parse_tolerates_utf8_bom(self):
+        # A UTF-8 BOM is not whitespace, so str.strip() left it glued
+        # to the first line when a file was read as plain utf-8 (the
+        # CLI decodes utf-8-sig, library callers often do not): an
+        # index-less first cue's timing line no longer matched and
+        # the whole cue vanished, an indexed first cue lost its
+        # index, and a BOM before WEBVTT hid the header.
+        cues = parse_srt("\ufeff00:00:01,000 --> 00:00:02,000\nHello\n")
+        self.assertEqual([(c.start, c.end, c.text) for c in cues], [(1.0, 2.0, "Hello")])
+        cues = parse_srt("\ufeff1\n00:00:01,000 --> 00:00:02,000\nHello\n")
+        self.assertEqual(cues[0].index, 1)
+        cues = parse_vtt(
+            "\ufeffWEBVTT\nKind: captions\n\n00:00:01.000 --> 00:00:02.000\nHello\n"
+        )
+        self.assertEqual([c.text for c in cues], ["Hello"])
+        cues = parse_vtt("\ufeff00:00:01.000 --> 00:00:02.000\nHello\n")
+        self.assertEqual([c.text for c in cues], ["Hello"])
+
     def test_write_drops_blank_lines_inside_cue_text(self):
         # A blank line inside cue text used to terminate the cue block
         # on re-parse, silently dropping everything after it ("line2"
