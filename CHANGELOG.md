@@ -4,6 +4,22 @@ All notable changes to SubForge are documented here.
 
 ## Unreleased
 
+- **parser** fix: a UTF-8 BOM mid-file no longer loses a cue.
+  Concatenating two subtitle files (merging CD1/CD2 parts) puts the
+  second part's BOM in the middle of the file when that part was
+  saved with one, and its first cue vanished exactly like a
+  leading-BOM first cue used to — or, with no blank line before it,
+  its BOM index/timing line became literal dialogue of the previous
+  cue. A BOM starting any line is now dropped (one inside a
+  dialogue line is left alone), which also covers a BOM before the
+  first WebVTT cue hiding it from the header scan.
+- **parser** fix: a UTF-8 BOM at the start of SRT/WebVTT text is
+  tolerated. Text read as plain utf-8 instead of utf-8-sig kept the
+  BOM glued to the first line (it is not whitespace, so `strip()`
+  left it): an index-less first cue's timing line no longer matched
+  and the whole cue was dropped, an indexed first cue lost its
+  index, and a BOM before `WEBVTT` hid the header. The BOM is now
+  dropped before parsing.
 - **`convert`** fix: writing WebVTT now escapes literal `&`, `<` and
   `>` in dialogue. WebVTT payloads are markup, so a bare `<` starts
   a tag: an SRT cue reading `5 < 10 > 3` converted to `.vtt` was

@@ -1277,6 +1277,48 @@ class SubtitleTests(unittest.TestCase):
         cues = parse_vtt("\ufeff00:00:01.000 --> 00:00:02.000\nHello\n")
         self.assertEqual([c.text for c in cues], ["Hello"])
 
+    def test_parse_tolerates_utf8_bom_mid_file(self):
+        # Concatenating two subtitle files (merging CD1/CD2 parts)
+        # puts the second part's BOM mid-file when that part was
+        # saved with one: its first cue vanished like a leading-BOM
+        # first cue did, or, with no blank line before it, its BOM
+        # index/timing line became literal dialogue of the previous
+        # cue. A BOM starting any line is dropped; one inside a
+        # dialogue line is left alone.
+        cues = parse_srt(
+            "00:00:01,000 --> 00:00:02,000\nFirst part\n\n"
+            "\ufeff00:00:05,000 --> 00:00:06,000\nSecond part\n"
+        )
+        self.assertEqual(
+            [(c.start, c.text) for c in cues],
+            [(1.0, "First part"), (5.0, "Second part")],
+        )
+        cues = parse_srt(
+            "1\n00:00:01,000 --> 00:00:02,000\nFirst part\n\n"
+            "\ufeff1\n00:00:05,000 --> 00:00:06,000\nSecond part\n"
+        )
+        self.assertEqual([c.index for c in cues], [1, 1])
+        cues = parse_srt(
+            "1\n00:00:01,000 --> 00:00:02,000\nFirst part\n"
+            "\ufeff1\n00:00:05,000 --> 00:00:06,000\nSecond part\n"
+        )
+        self.assertEqual(
+            [(c.start, c.index, c.text) for c in cues],
+            [(1.0, 1, "First part"), (5.0, 1, "Second part")],
+        )
+        cues = parse_srt(
+            "00:00:01,000 --> 00:00:02,000\nFirst part\n"
+            "\ufeff00:00:05,000 --> 00:00:06,000\nSecond part\n"
+        )
+        self.assertEqual([c.text for c in cues], ["First part", "Second part"])
+        cues = parse_vtt(
+            "WEBVTT\n\ufeff00:00:01.000 --> 00:00:02.000\nHello\n\n"
+            "00:00:03.000 --> 00:00:04.000\nWorld\n"
+        )
+        self.assertEqual([c.text for c in cues], ["Hello", "World"])
+        cues = parse_srt("00:00:01,000 --> 00:00:02,000\nHel\ufefflo\n")
+        self.assertEqual(cues[0].text, "Hel\ufefflo")
+
     def test_write_drops_blank_lines_inside_cue_text(self):
         # A blank line inside cue text used to terminate the cue block
         # on re-parse, silently dropping everything after it ("line2"
