@@ -4,6 +4,13 @@ All notable changes to SubForge are documented here.
 
 ## Unreleased
 
+- **parser** fix: a WebVTT `NOTE` comment missing the blank line
+  after it no longer loses the following cue. The comment and the
+  next cue landed in the same block, and skipping that block
+  wholesale discarded the cue entirely (`STYLE`/`REGION` blocks
+  already recovered, since nothing skips them). A timing line now
+  ends the comment, like it ends the `WEBVTT` header; a `NOTE` block
+  with no timing line is still just a comment.
 - **parser** fix: a UTF-8 BOM mid-file no longer loses a cue.
   Concatenating two subtitle files (merging CD1/CD2 parts) puts the
   second part's BOM in the middle of the file when that part was

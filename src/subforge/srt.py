@@ -348,8 +348,28 @@ def parse_vtt(text: str) -> list[Cue]:
         # a space/tab and comment text) is a WebVTT comment; a cue
         # identifier that merely starts with NOTE, e.g. "NOTEBOOK",
         # used to be dropped along with its cue.
-        if not lines or lines[0] == "NOTE" or lines[0].startswith(("NOTE ", "NOTE\t")):
-            continue
+        if lines and (lines[0] == "NOTE" or lines[0].startswith(("NOTE ", "NOTE\t"))):
+            # A comment ends at the blank line after it — but a file
+            # missing that blank line puts the next cue in the same
+            # block, and skipping the block wholesale lost that cue
+            # entirely (STYLE/REGION blocks already recovered, since
+            # nothing skips them: the timing scan below finds the cue
+            # in the same block). A timing line therefore ends the
+            # comment too, like it ends the header above: everything
+            # before it is comment (or a cue identifier, which is not
+            # kept anyway), everything from it on is cues. A NOTE
+            # block with no timing line is still just a comment.
+            timing_at = next(
+                (
+                    i
+                    for i, line in enumerate(lines)
+                    if _TIMING_RE.match(line.strip())
+                ),
+                None,
+            )
+            if timing_at is None:
+                continue
+            lines = lines[timing_at:]
         # One cue per timing line, like parse_srt: a missing blank-line
         # separator used to merge the next cue into this one's text,
         # timing line included. WebVTT payloads may not contain "-->"

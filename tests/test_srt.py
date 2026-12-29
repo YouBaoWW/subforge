@@ -1259,6 +1259,32 @@ class SubtitleTests(unittest.TestCase):
         self.assertEqual((cues[1].start, cues[1].end), (4.0, 6.0))
         self.assertEqual(cues[1].text, "Second")
 
+    def test_parse_vtt_note_without_blank_line_keeps_following_cue(self):
+        # A NOTE comment ends at the blank line after it, but a file
+        # missing that blank line puts the next cue in the same block,
+        # and skipping the block wholesale lost the cue entirely
+        # (STYLE/REGION blocks already recovered the same way). A
+        # timing line now ends the comment, like it ends the header;
+        # a NOTE block with no timing line is still just a comment,
+        # and a properly separated NOTE is unchanged.
+        cues = parse_vtt(
+            "WEBVTT\n\nNOTE comment\n"
+            "00:00:01.000 --> 00:00:03.000\nHello\n\n"
+            "00:00:04.000 --> 00:00:06.000\nWorld\n"
+        )
+        self.assertEqual([c.text for c in cues], ["Hello", "World"])
+        self.assertEqual((cues[0].start, cues[0].end), (1.0, 3.0))
+        multiline = parse_vtt(
+            "WEBVTT\n\nNOTE\ncomment line\ncue-1\n"
+            "00:00:01.000 --> 00:00:03.000\nHello\n"
+        )
+        self.assertEqual([c.text for c in multiline], ["Hello"])
+        comment_only = parse_vtt(
+            "WEBVTT\n\nNOTE just a comment\nmore comment\n\n"
+            "00:00:01.000 --> 00:00:03.000\nHello\n"
+        )
+        self.assertEqual([c.text for c in comment_only], ["Hello"])
+
     def test_parse_tolerates_utf8_bom(self):
         # A UTF-8 BOM is not whitespace, so str.strip() left it glued
         # to the first line when a file was read as plain utf-8 (the
